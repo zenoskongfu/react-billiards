@@ -38,11 +38,12 @@ interface GameProps {
   isPaused?: boolean
   showGuideLine?: boolean
   onCueBallPocketed?: () => void
+  onGameComplete?: () => void
 }
 
 const GUIDE_LINE_LENGTH = 0.8
 
-function Game({ setScore: setScoreState, isPaused = false, showGuideLine = true, onCueBallPocketed }: GameProps) {
+function Game({ setScore: setScoreState, isPaused = false, showGuideLine = true, onCueBallPocketed, onGameComplete }: GameProps) {
   const [balls, setBalls] = useState<BallState3D[]>(() => createInitialBalls3D())
   const [phase, setPhase] = useState<'aim' | 'charging' | 'rolling' | 'striking'>('aim')
   const [aimDirection, setAimDirection] = useState<Triplet>([1, 0, 0])
@@ -112,6 +113,16 @@ function Game({ setScore: setScoreState, isPaused = false, showGuideLine = true,
     },
     [setScoreState, onCueBallPocketed]
   )
+
+  const gameCompleteFiredRef = useRef(false)
+  useEffect(() => {
+    const objectBalls = balls.filter((b) => !b.isCueBall)
+    if (objectBalls.length === 0) return
+    if (objectBalls.every((b) => b.pocketed) && !gameCompleteFiredRef.current) {
+      gameCompleteFiredRef.current = true
+      onGameComplete?.()
+    }
+  }, [balls, onGameComplete])
 
   useFrame((_, delta) => {
     if (phase === 'charging') {
@@ -262,6 +273,7 @@ export function BilliardsScene({
   gameKey = 0,
   showGuideLine = true,
   onCueBallPocketed,
+  onGameComplete,
 }: {
   score: number
   setScore: React.Dispatch<React.SetStateAction<number>>
@@ -269,6 +281,7 @@ export function BilliardsScene({
   gameKey?: number
   showGuideLine?: boolean
   onCueBallPocketed?: () => void
+  onGameComplete?: () => void
 }) {
   void _score
   return (
@@ -281,6 +294,7 @@ export function BilliardsScene({
             isPaused={isPaused}
             showGuideLine={showGuideLine}
             onCueBallPocketed={onCueBallPocketed}
+            onGameComplete={onGameComplete}
           />
           <Camera />
         </Physics>

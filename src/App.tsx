@@ -13,9 +13,14 @@ function App() {
   const [gameKey, setGameKey] = useState(0)
   const [showGuideLine, setShowGuideLine] = useState(true)
   const [showCueBallPocketedToast, setShowCueBallPocketedToast] = useState(false)
+  const [showGameComplete, setShowGameComplete] = useState(false)
 
   const handleCueBallPocketed = useCallback(() => {
     setShowCueBallPocketedToast(true)
+  }, [])
+
+  const handleGameComplete = useCallback(() => {
+    setShowGameComplete(true)
   }, [])
 
   useEffect(() => {
@@ -33,6 +38,7 @@ function App() {
   const handleResume = () => setGameStatus('playing')
   const handleRestart = () => {
     setScore(0)
+    setShowGameComplete(false)
     setGameKey((k) => k + 1)
     setGameStatus('playing')
   }
@@ -62,7 +68,19 @@ function App() {
             gameKey={gameKey}
             showGuideLine={showGuideLine}
             onCueBallPocketed={handleCueBallPocketed}
+            onGameComplete={handleGameComplete}
           />
+          {showGameComplete && (
+            <div className="game-overlay game-complete-overlay">
+              <div className="game-complete-card">
+                <p className="game-complete-title">恭喜过关！</p>
+                <p className="game-complete-score">得分: {score}</p>
+                <button type="button" className="overlay-btn primary" onClick={handleRestart}>
+                  再玩一局
+                </button>
+              </div>
+            </div>
+          )}
           {showCueBallPocketedToast && (
             <div className="toast toast-cue-pocket" role="status">
               白球进洞了
