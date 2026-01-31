@@ -17,6 +17,7 @@ import {
   BALL_RADIUS,
   TABLE_LENGTH,
   TABLE_WIDTH,
+  CUSHION_WIDTH,
 } from '../../game/constants3d'
 import { playStrike } from '../../audio/soundManager'
 import type { Triplet } from '@react-three/cannon'
@@ -27,19 +28,21 @@ const CUE_RESPAWN: Triplet = [CUE_BALL_START.x, Y, CUE_BALL_START.z]
 const SCENE_SCALE = 1.4
 /** 球桌横放：绕 Y 轴 90°，长边左右 */
 const TABLE_ROTATE_Y = Math.PI / 2
-const HALF_L = TABLE_LENGTH / 2
-const HALF_W = TABLE_WIDTH / 2
-const OUT_OF_BOUNDS_MARGIN = 0.1
+/** 仅当球心超出桌台外缘（含库边）才视为出界，避免碰库边时误判 */
+const TABLE_EDGE_L = TABLE_LENGTH / 2 + CUSHION_WIDTH
+const TABLE_EDGE_W = TABLE_WIDTH / 2 + CUSHION_WIDTH
+const OUT_OF_BOUNDS_MARGIN = 0.05
 
 interface GameProps {
   setScore: (fn: (n: number) => number) => void
   isPaused?: boolean
   showGuideLine?: boolean
+  onCueBallPocketed?: () => void
 }
 
 const GUIDE_LINE_LENGTH = 0.8
 
-function Game({ setScore: setScoreState, isPaused = false, showGuideLine = true }: GameProps) {
+function Game({ setScore: setScoreState, isPaused = false, showGuideLine = true, onCueBallPocketed }: GameProps) {
   const [balls, setBalls] = useState<BallState3D[]>(() => createInitialBalls3D())
   const [phase, setPhase] = useState<'aim' | 'charging' | 'rolling' | 'striking'>('aim')
   const [aimDirection, setAimDirection] = useState<Triplet>([1, 0, 0])
@@ -72,10 +75,12 @@ function Game({ setScore: setScoreState, isPaused = false, showGuideLine = true 
   }) => {
     cueBallApiRef.current = api
     api.position.subscribe((p) => {
-      const [x, , z] = p
-      const outX = x < -HALF_L - OUT_OF_BOUNDS_MARGIN || x > HALF_L + OUT_OF_BOUNDS_MARGIN
-      const outZ = z < -HALF_W - OUT_OF_BOUNDS_MARGIN || z > HALF_W + OUT_OF_BOUNDS_MARGIN
-      if (outX || outZ) {
+      const [x, y, z] = p
+      const inPocketZone = y < -2
+      const outX = x < -TABLE_EDGE_L - OUT_OF_BOUNDS_MARGIN || x > TABLE_EDGE_L + OUT_OF_BOUNDS_MARGIN
+      const outZ = z < -TABLE_EDGE_W - OUT_OF_BOUNDS_MARGIN || z > TABLE_EDGE_W + OUT_OF_BOUNDS_MARGIN
+      const outY = y < TABLE_SURFACE_Y - 0.02
+      if (!inPocketZone && (outX || outZ || outY)) {
         api.position.set(CUE_RESPAWN[0], CUE_RESPAWN[1], CUE_RESPAWN[2])
         api.velocity.set(0, 0, 0)
       }
@@ -95,13 +100,18 @@ function Game({ setScore: setScoreState, isPaused = false, showGuideLine = true 
     })
   }, [])
 
-  const handlePocket = useCallback((id: string) => {
-    setBalls((prev) => {
-      const ball = prev.find((b) => b.id === id)
-      if (ball && !ball.isCueBall) setScoreState((s) => s + 1)
-      return prev.map((b) => (b.id === id ? { ...b, pocketed: true } : b))
-    })
-  }, [setScoreState])
+  const handlePocket = useCallback(
+    (id: string) => {
+      const isCue = id === 'cue'
+      if (isCue) onCueBallPocketed?.()
+      setBalls((prev) => {
+        const ball = prev.find((b) => b.id === id)
+        if (ball && !ball.isCueBall) setScoreState((s) => s + 1)
+        return prev.map((b) => (b.id === id ? { ...b, pocketed: true } : b))
+      })
+    },
+    [setScoreState, onCueBallPocketed]
+  )
 
   useFrame((_, delta) => {
     if (phase === 'charging') {
@@ -192,8 +202,8 @@ function Game({ setScore: setScoreState, isPaused = false, showGuideLine = true 
 
   return (
     <group rotation={[0, TABLE_ROTATE_Y, 0]} scale={SCENE_SCALE}>
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[5, 10, 5]} intensity={1} castShadow shadow-mapSize={[1024, 1024]} />
+      <ambientLight intensity={0.95} />
+      <directionalLight position={[5, 10, 5]} intensity={1.4} castShadow shadow-mapSize={[1024, 1024]} />
       <Table />
       <mesh ref={planeRef} position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
         <planeGeometry args={[20, 20]} />
@@ -251,19 +261,27 @@ export function BilliardsScene({
   isPaused = false,
   gameKey = 0,
   showGuideLine = true,
+  onCueBallPocketed,
 }: {
   score: number
   setScore: React.Dispatch<React.SetStateAction<number>>
   isPaused?: boolean
   gameKey?: number
   showGuideLine?: boolean
+  onCueBallPocketed?: () => void
 }) {
   void _score
   return (
     <Canvas shadows camera={{ position: [0, 3.2, 3.2], fov: 55 }} style={{ width: '100%', height: '100%', display: 'block' }}>
       <Suspense fallback={null}>
         <Physics gravity={[0, 0, 0]} defaultContactMaterial={{ friction: 0.4, restitution: 0.6 }} isPaused={isPaused}>
-          <Game key={gameKey} setScore={setScore} isPaused={isPaused} showGuideLine={showGuideLine} />
+          <Game
+            key={gameKey}
+            setScore={setScore}
+            isPaused={isPaused}
+            showGuideLine={showGuideLine}
+            onCueBallPocketed={onCueBallPocketed}
+          />
           <Camera />
         </Physics>
       </Suspense>

@@ -1,4 +1,6 @@
+import { RepeatWrapping } from 'three'
 import { usePlane, useBox } from '@react-three/cannon'
+import { useTexture } from '@react-three/drei'
 import {
   TABLE_LENGTH,
   TABLE_WIDTH,
@@ -10,6 +12,7 @@ import {
 } from '../../game/constants3d'
 
 const WALL_THICKNESS = 0.08
+const TABLE_SURFACE_SIZE = TABLE_LENGTH + CUSHION_WIDTH * 2
 
 export function Table() {
   const [planeRef] = usePlane(() => ({
@@ -18,6 +21,11 @@ export function Table() {
     rotation: [-Math.PI / 2, 0, 0],
     material: { friction: 0.4, restitution: 0.1 },
   }))
+
+  const tableClothMap = useTexture('/textures/table_cloth.jpg', (tex) => {
+    tex.wrapS = tex.wrapT = RepeatWrapping
+    tex.repeat.set(4, 2.5)
+  })
 
   const halfL = TABLE_LENGTH / 2 + CUSHION_WIDTH
   const halfW = TABLE_WIDTH / 2 + CUSHION_WIDTH
@@ -53,27 +61,32 @@ export function Table() {
 
   return (
     <group>
-      {/* 台面 */}
+      {/* 台面：优先使用纹理，无则纯色 */}
       <mesh ref={planeRef as React.Ref<import('three').Mesh>} userData={{ isTable: true }} receiveShadow>
-        <planeGeometry args={[TABLE_LENGTH + CUSHION_WIDTH * 2, TABLE_WIDTH + CUSHION_WIDTH * 2]} />
-        <meshStandardMaterial color="#1a6b2e" roughness={0.8} metalness={0.1} />
+        <planeGeometry args={[TABLE_SURFACE_SIZE, TABLE_WIDTH + CUSHION_WIDTH * 2]} />
+        <meshStandardMaterial
+          map={tableClothMap}
+          color="#2d8b4a"
+          roughness={0.65}
+          metalness={0.05}
+        />
       </mesh>
       {/* 库边（物理 + 视觉） */}
       <mesh ref={leftRef as React.Ref<import('three').Mesh>} userData={{ isTable: true }} castShadow receiveShadow>
         <boxGeometry args={wallArgsL} />
-        <meshStandardMaterial color="#2d5016" roughness={0.9} />
+        <meshStandardMaterial color="#3a6520" roughness={0.85} />
       </mesh>
       <mesh ref={rightRef as React.Ref<import('three').Mesh>} userData={{ isTable: true }} castShadow receiveShadow>
         <boxGeometry args={wallArgsL} />
-        <meshStandardMaterial color="#2d5016" roughness={0.9} />
+        <meshStandardMaterial color="#3a6520" roughness={0.85} />
       </mesh>
       <mesh ref={frontRef as React.Ref<import('three').Mesh>} userData={{ isTable: true }} castShadow receiveShadow>
         <boxGeometry args={wallArgsF} />
-        <meshStandardMaterial color="#2d5016" roughness={0.9} />
+        <meshStandardMaterial color="#3a6520" roughness={0.85} />
       </mesh>
       <mesh ref={backRef as React.Ref<import('three').Mesh>} userData={{ isTable: true }} castShadow receiveShadow>
         <boxGeometry args={wallArgsF} />
-        <meshStandardMaterial color="#2d5016" roughness={0.9} />
+        <meshStandardMaterial color="#3a6520" roughness={0.85} />
       </mesh>
       {/* 袋口（黑色圆，仅视觉） */}
       {POCKET_POSITIONS.map((p, i) => (

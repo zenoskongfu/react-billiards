@@ -1,12 +1,12 @@
 # 游戏音效
 
-将以下文件放入此目录即可替换合成音效（可选）：
+本目录已包含四类 WAV 音效（由 `scripts/generate-wav.js` 生成，无需外部下载）：
 
-- **strike.wav**：球杆击球音效
-- **collision.wav**：球与球碰撞音效
+- **strike.wav**：球杆击球
+- **collision.wav**：球与球碰撞
+- **cushion.wav**：球碰库边
+- **pocket.wav**：球进袋
 
-推荐来源（免费、需遵守各站许可）：
-- [Freesound.org](https://freesound.org) 搜索 "pool ball hit" / "billiard"
-- [directory.audio](https://directory.audio) 搜索 "pool ball"
+若删除这些文件，游戏会使用 Web Audio API 的合成音。重新生成 WAV：在项目根目录执行 `node scripts/generate-wav.js`。
 
-若不放置任何文件，游戏会使用 Web Audio API 生成的简易击球/碰撞声。
+若要替换为自制或第三方音效，保持上述文件名放入此目录即可。

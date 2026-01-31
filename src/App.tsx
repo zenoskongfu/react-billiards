@@ -1,15 +1,28 @@
-import { useState } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { BilliardsScene } from './components/Billiards3D/BilliardsScene'
 import { ensureAudioResumed } from './audio/soundManager'
 import './App.css'
 
 type GameStatus = 'idle' | 'playing' | 'paused'
 
+const CUE_BALL_TOAST_DURATION_MS = 3500
+
 function App() {
   const [score, setScore] = useState(0)
   const [gameStatus, setGameStatus] = useState<GameStatus>('idle')
   const [gameKey, setGameKey] = useState(0)
   const [showGuideLine, setShowGuideLine] = useState(true)
+  const [showCueBallPocketedToast, setShowCueBallPocketedToast] = useState(false)
+
+  const handleCueBallPocketed = useCallback(() => {
+    setShowCueBallPocketedToast(true)
+  }, [])
+
+  useEffect(() => {
+    if (!showCueBallPocketedToast) return
+    const t = setTimeout(() => setShowCueBallPocketedToast(false), CUE_BALL_TOAST_DURATION_MS)
+    return () => clearTimeout(t)
+  }, [showCueBallPocketedToast])
 
   const handleStart = () => {
     ensureAudioResumed()
@@ -48,7 +61,13 @@ function App() {
             isPaused={gameStatus !== 'playing'}
             gameKey={gameKey}
             showGuideLine={showGuideLine}
+            onCueBallPocketed={handleCueBallPocketed}
           />
+          {showCueBallPocketedToast && (
+            <div className="toast toast-cue-pocket" role="status">
+              白球进洞了
+            </div>
+          )}
           {gameStatus === 'idle' && (
             <div className="game-overlay">
               <button type="button" className="overlay-btn primary" onClick={handleStart}>
@@ -72,7 +91,9 @@ function App() {
             </div>
           )}
         </div>
-        <p className="hint">按住鼠标蓄力，松开击球；蓄力时间越长力度越大。移动鼠标瞄准。</p>
+        <p className="hint">
+          操作：按住鼠标蓄力，松开击球；蓄力时间越长力度越大。移动鼠标瞄准。勾选「引导线」可显示击球方向。
+        </p>
       </main>
     </div>
   )

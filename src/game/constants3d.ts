@@ -37,8 +37,8 @@ export const MAX_CHARGE_TIME = 1.5
 /** 最小蓄力时间（秒），低于不击球 */
 export const MIN_CHARGE_TIME = 0.1
 
-/** 击球最大冲量（N·s），蓄满时；降低以防白球飞出球桌 */
-export const MAX_IMPULSE = 1.3
+/** 击球最大冲量（N·s），蓄满时；降低以防白球飞出球桌与穿墙 */
+export const MAX_IMPULSE = 1.05
 
 /** 球杆长度（米） */
 export const CUE_LENGTH = 1.2

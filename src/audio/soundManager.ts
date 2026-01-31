@@ -1,7 +1,15 @@
 /**
  * 游戏音效管理
- * 支持击球、球与球碰撞等音效；可替换为真实 WAV（见 public/sounds/README.md）
+ * 四类事件独立音效：击球(strike)、球与球(collision)、球碰库边(cushion)、球进袋(pocket)
+ * 优先使用 public/sounds/ 下 WAV，否则使用 refined 合成音；见 public/sounds/README.md
  */
+
+const SOUND_PATHS = {
+  strike: '/sounds/strike.wav',
+  collision: '/sounds/collision.wav',
+  cushion: '/sounds/cushion.wav',
+  pocket: '/sounds/pocket.wav',
+} as const
 
 function getContext(): AudioContext {
   if (typeof window === 'undefined') throw new Error('No window')
@@ -22,48 +30,12 @@ export function ensureAudioResumed(): void {
   }
 }
 
-/** 用 Web Audio 生成短促击球声（无外部文件） */
-function playSyntheticStrike(volume = 0.4): void {
-  try {
-    const ctx = getContext()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.connect(gain)
-    gain.connect(ctx.destination)
-    osc.frequency.setValueAtTime(180, ctx.currentTime)
-    osc.frequency.exponentialRampToValueAtTime(80, ctx.currentTime + 0.08)
-    osc.type = 'sine'
-    gain.gain.setValueAtTime(volume, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.12)
-    osc.start(ctx.currentTime)
-    osc.stop(ctx.currentTime + 0.12)
-  } catch {
-    // ignore
-  }
+const audioCache: Record<keyof typeof SOUND_PATHS, HTMLAudioElement | null> = {
+  strike: null,
+  collision: null,
+  cushion: null,
+  pocket: null,
 }
-
-/** 球与球碰撞：稍轻的短促声 */
-function playSyntheticCollision(volume = 0.25): void {
-  try {
-    const ctx = getContext()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.connect(gain)
-    gain.connect(ctx.destination)
-    osc.frequency.setValueAtTime(120, ctx.currentTime)
-    osc.frequency.exponentialRampToValueAtTime(60, ctx.currentTime + 0.05)
-    osc.type = 'sine'
-    gain.gain.setValueAtTime(volume, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.08)
-    osc.start(ctx.currentTime)
-    osc.stop(ctx.currentTime + 0.08)
-  } catch {
-    // ignore
-  }
-}
-
-let strikeAudio: HTMLAudioElement | null = null
-let collisionAudio: HTMLAudioElement | null = null
 
 function tryLoadSound(path: string): HTMLAudioElement | null {
   if (typeof document === 'undefined') return null
@@ -76,74 +48,137 @@ function tryLoadSound(path: string): HTMLAudioElement | null {
   }
 }
 
-/** 击球音效（优先使用 public/sounds/strike.wav，否则合成音） */
-export function playStrike(): void {
+function playWavOrSynthetic(
+  key: keyof typeof SOUND_PATHS,
+  playSynthetic: () => void,
+  volume = 0.5
+): void {
   ensureAudioResumed()
-  if (!strikeAudio) strikeAudio = tryLoadSound('/sounds/strike.wav')
-  if (strikeAudio) {
-    strikeAudio.currentTime = 0
-    strikeAudio.volume = 0.5
-    strikeAudio.play().catch(() => {})
+  if (!audioCache[key]) audioCache[key] = tryLoadSound(SOUND_PATHS[key])
+  if (audioCache[key]) {
+    audioCache[key].currentTime = 0
+    audioCache[key].volume = volume
+    audioCache[key].play().catch(() => {})
   } else {
-    playSyntheticStrike(0.4)
+    playSynthetic()
   }
 }
 
-/** 球与球碰撞音效（优先使用 public/sounds/collision.wav，否则合成音） */
-export function playCollision(): void {
-  ensureAudioResumed()
-  if (!collisionAudio) collisionAudio = tryLoadSound('/sounds/collision.wav')
-  if (collisionAudio) {
-    collisionAudio.currentTime = 0
-    collisionAudio.volume = 0.35
-    collisionAudio.play().catch(() => {})
-  } else {
-    playSyntheticCollision(0.25)
-  }
-}
-
-/** 球碰桌边（库边）音效 */
-function playSyntheticCushion(volume = 0.2): void {
+/** 击球：清脆短促（球杆打白球） */
+function playSyntheticStrike(): void {
   try {
-    ensureAudioResumed()
     const ctx = getContext()
+    const t = ctx.currentTime
+    const osc1 = ctx.createOscillator()
+    const osc2 = ctx.createOscillator()
+    const gain = ctx.createGain()
+    const noise = ctx.createBufferSource()
+    const noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.05, ctx.sampleRate)
+    const data = noiseBuf.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.15
+    noise.buffer = noiseBuf
+    osc1.type = 'sine'
+    osc1.frequency.setValueAtTime(220, t)
+    osc1.frequency.exponentialRampToValueAtTime(80, t + 0.06)
+    osc2.type = 'triangle'
+    osc2.frequency.setValueAtTime(180, t)
+    osc2.frequency.exponentialRampToValueAtTime(60, t + 0.08)
+    noise.connect(gain)
+    osc1.connect(gain)
+    osc2.connect(gain)
+    gain.connect(ctx.destination)
+    gain.gain.setValueAtTime(0.35, t)
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1)
+    osc1.start(t)
+    osc1.stop(t + 0.1)
+    osc2.start(t)
+    osc2.stop(t + 0.1)
+    noise.start(t)
+    noise.stop(t + 0.05)
+  } catch {
+    // ignore
+  }
+}
+
+/** 球与球：轻脆点击 */
+function playSyntheticCollision(): void {
+  try {
+    const ctx = getContext()
+    const t = ctx.currentTime
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
     osc.connect(gain)
     gain.connect(ctx.destination)
-    osc.frequency.setValueAtTime(100, ctx.currentTime)
-    osc.frequency.exponentialRampToValueAtTime(50, ctx.currentTime + 0.06)
     osc.type = 'sine'
-    gain.gain.setValueAtTime(volume, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.1)
-    osc.start(ctx.currentTime)
-    osc.stop(ctx.currentTime + 0.1)
+    osc.frequency.setValueAtTime(140, t)
+    osc.frequency.exponentialRampToValueAtTime(70, t + 0.04)
+    gain.gain.setValueAtTime(0.28, t)
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.06)
+    osc.start(t)
+    osc.stop(t + 0.06)
   } catch {
     // ignore
   }
 }
 
-/** 球碰桌边音效（公开） */
-export function playCushion(): void {
-  playSyntheticCushion(0.2)
-}
-
-/** 球进袋音效（可选） */
-export function playPocket(): void {
+/** 球碰库边：钝而短 */
+function playSyntheticCushion(): void {
   try {
-    ensureAudioResumed()
     const ctx = getContext()
+    const t = ctx.currentTime
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
     osc.connect(gain)
     gain.connect(ctx.destination)
-    osc.frequency.setValueAtTime(200, ctx.currentTime)
-    osc.frequency.exponentialRampToValueAtTime(80, ctx.currentTime + 0.2)
-    gain.gain.setValueAtTime(0.2, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.2)
-    osc.start(ctx.currentTime)
-    osc.stop(ctx.currentTime + 0.2)
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(90, t)
+    osc.frequency.exponentialRampToValueAtTime(45, t + 0.08)
+    gain.gain.setValueAtTime(0.22, t)
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.12)
+    osc.start(t)
+    osc.stop(t + 0.12)
   } catch {
     // ignore
   }
+}
+
+/** 球进袋：下落感 */
+function playSyntheticPocket(): void {
+  try {
+    const ctx = getContext()
+    const t = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(180, t)
+    osc.frequency.exponentialRampToValueAtTime(70, t + 0.15)
+    gain.gain.setValueAtTime(0.2, t)
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.2)
+    osc.start(t)
+    osc.stop(t + 0.2)
+  } catch {
+    // ignore
+  }
+}
+
+/** 击球音效（球杆打白球） */
+export function playStrike(): void {
+  playWavOrSynthetic('strike', playSyntheticStrike, 0.5)
+}
+
+/** 球与球碰撞音效 */
+export function playCollision(): void {
+  playWavOrSynthetic('collision', playSyntheticCollision, 0.35)
+}
+
+/** 球碰库边/台面音效 */
+export function playCushion(): void {
+  playWavOrSynthetic('cushion', playSyntheticCushion, 0.3)
+}
+
+/** 球进袋音效 */
+export function playPocket(): void {
+  playWavOrSynthetic('pocket', playSyntheticPocket, 0.35)
 }
