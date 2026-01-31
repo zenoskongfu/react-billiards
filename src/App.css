@@ -11,9 +11,36 @@
   margin-bottom: 1rem;
 }
 
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .app-header h1 {
   margin: 0;
   font-size: 1.75rem;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.guide-line-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.guide-line-toggle input {
+  cursor: pointer;
 }
 
 .app-main {
@@ -35,9 +62,75 @@
   outline: none;
 }
 
-.billiards-wrap canvas {
+.scene-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 1200px;
+  aspect-ratio: 16 / 10;
   border-radius: 8px;
+  overflow: hidden;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  background: #1a1a1a;
+}
+
+.game-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 8px;
+}
+
+.overlay-btn {
+  padding: 0.6rem 1.4rem;
+  font-size: 1rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(40, 40, 40, 0.9);
+  color: #fff;
+  cursor: pointer;
+}
+
+.overlay-btn:hover {
+  background: rgba(60, 60, 60, 0.95);
+}
+
+.overlay-btn.primary {
+  background: #1a7a2e;
+  border-color: #1a7a2e;
+}
+
+.overlay-btn.primary:hover {
+  background: #1e8f38;
+}
+
+.pause-btn {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 10;
+}
+
+.scene-wrap canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.hint {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.app-header .score {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-top: 0.25rem;
 }
 
 .billiards-ui {
